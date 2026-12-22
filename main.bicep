@@ -20,6 +20,7 @@ param appSubnetPrefix string = '10.10.1.0/24'
 param dataSubnetPrefix string = '10.10.2.0/24'
 
 @description('E-mail address that receives the NSG-change alert.')
+@minLength(5)
 param alertEmail string
 
 @description('Log Analytics retention in days.')
@@ -33,6 +34,12 @@ var tags = {
   purpose: 'learning-lab'
 }
 
+// Names are defined here, not read from module outputs, so that what-if can
+// evaluate every module before anything has been deployed.
+var appNsgName = 'nsg-app-${environment}'
+var dataNsgName = 'nsg-data-${environment}'
+var workspaceName = 'log-${environment}-${uniqueString(resourceGroup().id)}'
+
 module network 'modules/network.bicep' = {
   name: 'network'
   params: {
@@ -41,6 +48,8 @@ module network 'modules/network.bicep' = {
     vnetAddressPrefix: vnetAddressPrefix
     appSubnetPrefix: appSubnetPrefix
     dataSubnetPrefix: dataSubnetPrefix
+    appNsgName: appNsgName
+    dataNsgName: dataNsgName
     tags: tags
   }
 }
@@ -50,11 +59,18 @@ module monitoring 'modules/monitoring.bicep' = {
   params: {
     environment: environment
     location: location
+    workspaceName: workspaceName
     alertEmail: alertEmail
     logRetentionDays: logRetentionDays
-    nsgNames: network.outputs.nsgNames
+    nsgNames: [
+      appNsgName
+      dataNsgName
+    ]
     tags: tags
   }
+  dependsOn: [
+    network
+  ]
 }
 
 module storage 'modules/storage.bicep' = {
@@ -62,9 +78,12 @@ module storage 'modules/storage.bicep' = {
   params: {
     environment: environment
     location: location
-    workspaceId: monitoring.outputs.workspaceId
+    workspaceId: resourceId('Microsoft.OperationalInsights/workspaces', workspaceName)
     tags: tags
   }
+  dependsOn: [
+    monitoring
+  ]
 }
 
 output vnetId string = network.outputs.vnetId

@@ -6,11 +6,11 @@ param location string
 param vnetAddressPrefix string
 param appSubnetPrefix string
 param dataSubnetPrefix string
+param appNsgName string
+param dataNsgName string
 param tags object
 
 var vnetName = 'vnet-${environment}'
-var appNsgName = 'nsg-app-${environment}'
-var dataNsgName = 'nsg-data-${environment}'
 
 resource appNsg 'Microsoft.Network/networkSecurityGroups@2023-11-01' = {
   name: appNsgName
@@ -118,7 +118,3 @@ resource vnet 'Microsoft.Network/virtualNetworks@2023-11-01' = {
 }
 
 output vnetId string = vnet.id
-output nsgNames array = [
-  appNsg.name
-  dataNsg.name
-]
