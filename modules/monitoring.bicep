@@ -1,15 +1,18 @@
 // Log Analytics workspace, NSG diagnostic settings and an Activity Log alert
-// that fires when an NSG rule is created, changed or deleted.
+// that fires when an NSG or one of its rules is created, changed or deleted.
+// Both operation levels are needed: the portal edits a single rule (securityRules/write),
+// while Bicep, ARM and some CLI calls write the whole NSG (networkSecurityGroups/write).
 
 param environment string
 param location string
+param workspaceName string
 param alertEmail string
 param logRetentionDays int
 param nsgNames array
 param tags object
 
 resource workspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
-  name: 'log-${environment}-${uniqueString(resourceGroup().id)}'
+  name: workspaceName
   location: location
   tags: tags
   properties: {
@@ -61,7 +64,7 @@ resource nsgRuleChangeAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = 
   location: 'global'
   tags: tags
   properties: {
-    description: 'Fires when an NSG security rule is written or deleted in this resource group.'
+    description: 'Fires when an NSG or an NSG security rule is written or deleted in this resource group.'
     enabled: true
     scopes: [
       resourceGroup().id
@@ -73,7 +76,19 @@ resource nsgRuleChangeAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = 
           equals: 'Administrative'
         }
         {
+          field: 'status'
+          equals: 'Succeeded'
+        }
+        {
           anyOf: [
+            {
+              field: 'operationName'
+              equals: 'Microsoft.Network/networkSecurityGroups/write'
+            }
+            {
+              field: 'operationName'
+              equals: 'Microsoft.Network/networkSecurityGroups/delete'
+            }
             {
               field: 'operationName'
               equals: 'Microsoft.Network/networkSecurityGroups/securityRules/write'
